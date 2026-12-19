@@ -1,0 +1,28 @@
+name: VIDA quality gates
+on:
+  push:
+    branches: [main, feature/vida-webgl-world]
+  pull_request:
+    branches: [main]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - name: Capture game screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vida-browser-check
+          path: test-artifacts/
+          if-no-files-found: ignore
