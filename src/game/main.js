@@ -17,7 +17,7 @@ const positions=[
   {id:'park',x:16,z:21,color:0x738f60,activity:'socialize'},
   {id:'garage',x:22,z:41,color:0x998d83,activity:'repair'}
 ];
-const buildings=positions.map(p=>({...p,...PLACES.find(q=>q.id===p.id)}));
+const buildings=positions.map(p=>({...PLACES.find(q=>q.id===p.id),...p}));
 const residents=[{...PEOPLE[0],x:-12,z:21,shirt:0x9b6272},{...PEOPLE[1],x:11,z:-14,shirt:0x5c7881},{...PEOPLE[2],x:26,z:25,shirt:0xc3a36b}];
 const interactables=[...buildings.map(p=>({...p,kind:'place'})),...residents.map(p=>({...p,kind:'person'}))];
 let active=null,near=null,started=false,paused=true,elapsed=0,noticeTimer=0;
