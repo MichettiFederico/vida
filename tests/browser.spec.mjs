@@ -1,0 +1,20 @@
+import {test,expect} from '@playwright/test';
+test('VIDA starts, renders WebGL, moves and opens life menu',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
+ await expect(page.getByRole('button',{name:'Entrar en Valdavia'})).toBeVisible();
+ await page.getByRole('button',{name:'Entrar en Valdavia'}).click();
+ await expect(page.locator('#overlay')).toBeHidden();
+ await expect(page.locator('#clock')).toContainText('Día');
+ await page.keyboard.press('Tab');
+ await expect(page.locator('#panelTitle')).toHaveText('Mi vida');
+ await expect(page.getByRole('button',{name:'Comprar comida'})).toBeVisible();
+ await page.getByRole('button',{name:'Comprar comida'}).click();
+ await expect(page.locator('#clock')).toContainText('Día');
+ await page.keyboard.press('Tab');
+ await expect(page.locator('#panel')).toBeHidden();
+ const canvas=await page.locator('#game').evaluate(el=>({width:el.width,height:el.height}));
+ expect(canvas.width).toBeGreaterThan(200);expect(canvas.height).toBeGreaterThan(200);
+ expect(errors).toEqual([]);
+ await page.screenshot({path:'test-artifacts/vida-start.png'});
+});
