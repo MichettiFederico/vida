@@ -1,51 +1,443 @@
 <!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VIDA — Valdavia | Simulador de vida 3D</title>
-<meta name="description" content="Explorá Valdavia, trabajá, construí relaciones y elegí cómo vivir.">
-<style>
-:root{font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#f5f0e7;background:#111b1d}
-*{box-sizing:border-box}body{margin:0;overflow:hidden}button{cursor:pointer;font:inherit;color:inherit}
-#game{position:fixed;inset:0;display:block;width:100%;height:100%;outline:0}
-#vignette{pointer-events:none;position:fixed;inset:0;background:radial-gradient(ellipse at 50% 48%,transparent 40%,#07101485 100%)}
-#hud{pointer-events:none;position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:20px}
-#hud>*{pointer-events:auto}.top{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
-.brand{padding:12px 18px;background:#102226c9;border:1px solid #ffffff29;border-radius:12px;backdrop-filter:blur(12px)}
-.brand strong{font-size:24px;letter-spacing:.24em}.brand small{display:block;letter-spacing:.17em;color:#e9c798}
-#status{background:#112329d9;border:1px solid #ffffff28;border-radius:12px;padding:12px 16px;text-align:right}
-#status b{font-weight:650;color:#ffe2a5}#meters{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:7px}
-.pill{border-radius:20px;background:#ffffff16;padding:3px 10px;font-size:12px}
-.bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
-.help{max-width:470px;background:#122329cf;border:1px solid #ffffff29;padding:12px 17px;border-radius:12px;font-size:13px}
-kbd{background:#d8e2dc24;border:1px solid #ffffff3d;border-radius:4px;padding:1px 5px}
-#prompt{position:fixed;bottom:21%;left:50%;transform:translateX(-50%);border-radius:10px;background:#122522e8;border:1px solid #cdb78088;padding:10px 20px;text-align:center;pointer-events:none;font-weight:600;white-space:nowrap}
-#crosshair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;color:white;text-shadow:0 1px 4px black;font-size:24px}
-.control{border:1px solid #dfcaa56b;background:#162b2bcc;border-radius:9px;padding:9px 14px;backdrop-filter:blur(8px)}
-.control:hover,.control:focus-visible{background:#426154}
-#overlay{position:fixed;inset:0;background:#071014c9;display:grid;place-items:center;padding:15px;backdrop-filter:blur(8px)}
-#overlay[hidden],#panel[hidden],#prompt[hidden],#toast[hidden]{display:none}
-.dialog{width:min(580px,96vw);max-height:86vh;overflow:auto;background:#14272b;border:1px solid #e3c68c63;box-shadow:0 25px 100px #0009;border-radius:16px;padding:26px}
-.dialog h1{letter-spacing:.18em;font-size:36px;margin:0}.dialog h2{margin-top:0}.muted{color:#c6d0c9}.primary{background:#e8c78b;color:#152425;font-weight:750;border:none;border-radius:10px;padding:12px 20px}.primary:hover{background:#ffe1aa}
-#panel{position:fixed;right:20px;top:104px;width:min(400px,calc(100vw - 40px));max-height:calc(100vh - 125px);overflow:auto;background:#12272bf5;border:1px solid #e3c68c7a;border-radius:14px;padding:18px;box-shadow:0 20px 80px #0008}
-#panel h2{margin:0 0 8px}#panel button{margin:4px;padding:8px 11px;border-radius:8px;border:1px solid #ffffff44;background:#ffffff17}
-#panel button:hover{background:#526658}.close{float:right}
-#toast{position:fixed;top:110px;left:50%;transform:translateX(-50%);background:#152a29ee;border:1px solid #ddc08a77;padding:12px 20px;border-radius:10px;text-align:center;max-width:75vw}
-#minimap{width:155px;height:155px;background:#1c3e369c;border:1px solid #ffffff55;border-radius:12px;backdrop-filter:blur(9px)}
-@media(max-width:650px){.brand strong{font-size:18px}.brand{padding:8px}.top{gap:6px}#status{font-size:12px;padding:9px}.help{max-width:260px}.bottom{align-items:flex-end}#minimap{width:105px;height:105px}#hud{padding:10px}#panel{top:78px;right:10px}}
-</style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js"}}</script>
-</head>
-<body>
-<canvas id="game" tabindex="0" aria-label="Mundo 3D de Valdavia"></canvas><div id="vignette"></div><div id="crosshair" aria-hidden="true">·</div>
-<div id="hud">
-<div class="top"><div class="brand"><strong>VIDA</strong><small>VALDAVIA · MUNDO ABIERTO</small></div>
-<div id="status" role="status"><span id="clock">Día 1 · 08:00</span><br><b id="money">$ 1.750</b><div id="meters"></div></div></div>
-<div class="bottom"><div class="help"><b>Explorar</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Shift</kbd> correr · <kbd>E</kbd> interactuar · <kbd>Tab</kbd> vida · <kbd>Esc</kbd> liberar mouse<br>Hacé clic en el mundo para controlar la cámara.</div>
-<div style="text-align:right"><canvas id="minimap" width="155" height="155" aria-label="Minimapa"></canvas><button class="control" id="menuBtn">Mi vida / Tab</button></div></div>
-</div>
-<div id="prompt" hidden></div><div id="toast" role="status" hidden></div>
-<section id="panel" hidden aria-label="Acciones de vida"><button id="closePanel" class="close" aria-label="Cerrar">✕</button><h2 id="panelTitle"></h2><p id="panelInfo"></p><div id="panelActions"></div><hr><h3>Historial reciente</h3><div id="history"></div><button id="reset">Reiniciar partida</button></section>
-<div id="overlay"><div class="dialog"><h1>VIDA</h1><p style="letter-spacing:.22em;color:#e8ca96">VALDAVIA · CAPÍTULO 1</p><h2>Una vida. Muchas decisiones.</h2><p class="muted">Recorré un pueblo de campo en primera persona. Conocé gente, trabajá, formate, administrá tus recursos y construí una historia propia. Tus decisiones se guardan en este navegador.</p><p>Explorá con WASD, mirá con el mouse y acercate a edificios o vecinos para interactuar con E.</p><button class="primary" id="start">Entrar en Valdavia</button><p id="startupError" class="muted" role="alert"></p></div></div>
-<script type="module" src="./src/game/main.js"></script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VIDA — Valdavia | Simulador de vida 3D</title>
+    <meta
+      name="description"
+      content="Explorá Valdavia, trabajá, construí relaciones y elegí cómo vivir."
+    />
+    <style>
+      :root {
+        font:
+          15px/1.45 system-ui,
+          -apple-system,
+          Segoe UI,
+          sans-serif;
+        color: #f5f0e7;
+        background: #111b1d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+      }
+      button {
+        cursor: pointer;
+        font: inherit;
+        color: inherit;
+      }
+      #game {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: 0;
+      }
+      #vignette {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 50% 48%,
+          transparent 40%,
+          #07101485 100%
+        );
+      }
+      #hud {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 20px;
+      }
+      #hud > * {
+        pointer-events: auto;
+      }
+      .top {
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        align-items: flex-start;
+      }
+      .brand {
+        padding: 12px 18px;
+        background: #102226c9;
+        border: 1px solid #ffffff29;
+        border-radius: 12px;
+        backdrop-filter: blur(12px);
+      }
+      .brand strong {
+        font-size: 24px;
+        letter-spacing: 0.24em;
+      }
+      .brand small {
+        display: block;
+        letter-spacing: 0.17em;
+        color: #e9c798;
+      }
+      #status {
+        background: #112329d9;
+        border: 1px solid #ffffff28;
+        border-radius: 12px;
+        padding: 12px 16px;
+        text-align: right;
+      }
+      #status b {
+        font-weight: 650;
+        color: #ffe2a5;
+      }
+      #meters {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        margin-top: 7px;
+      }
+      .pill {
+        border-radius: 20px;
+        background: #ffffff16;
+        padding: 3px 10px;
+        font-size: 12px;
+      }
+      .bottom {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 12px;
+      }
+      .help {
+        max-width: 470px;
+        background: #122329cf;
+        border: 1px solid #ffffff29;
+        padding: 12px 17px;
+        border-radius: 12px;
+        font-size: 13px;
+      }
+      kbd {
+        background: #d8e2dc24;
+        border: 1px solid #ffffff3d;
+        border-radius: 4px;
+        padding: 1px 5px;
+      }
+      #prompt {
+        position: fixed;
+        bottom: 21%;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 10px;
+        background: #122522e8;
+        border: 1px solid #cdb78088;
+        padding: 10px 20px;
+        text-align: center;
+        pointer-events: none;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      #crosshair {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        color: white;
+        text-shadow: 0 1px 4px black;
+        font-size: 24px;
+      }
+      .control {
+        border: 1px solid #dfcaa56b;
+        background: #162b2bcc;
+        border-radius: 9px;
+        padding: 9px 14px;
+        backdrop-filter: blur(8px);
+      }
+      .control:hover,
+      .control:focus-visible {
+        background: #426154;
+      }
+      #overlay {
+        position: fixed;
+        inset: 0;
+        background: #071014c9;
+        display: grid;
+        place-items: center;
+        padding: 15px;
+        backdrop-filter: blur(8px);
+      }
+      #overlay[hidden],
+      #panel[hidden],
+      #prompt[hidden],
+      #toast[hidden] {
+        display: none;
+      }
+      .dialog {
+        width: min(580px, 96vw);
+        max-height: 86vh;
+        overflow: auto;
+        background: #14272b;
+        border: 1px solid #e3c68c63;
+        box-shadow: 0 25px 100px #0009;
+        border-radius: 16px;
+        padding: 26px;
+      }
+      .dialog h1 {
+        letter-spacing: 0.18em;
+        font-size: 36px;
+        margin: 0;
+      }
+      .dialog h2 {
+        margin-top: 0;
+      }
+      .muted {
+        color: #c6d0c9;
+      }
+      .primary {
+        background: #e8c78b;
+        color: #152425;
+        font-weight: 750;
+        border: none;
+        border-radius: 10px;
+        padding: 12px 20px;
+      }
+      .primary:hover {
+        background: #ffe1aa;
+      }
+      #panel {
+        position: fixed;
+        right: 20px;
+        top: 104px;
+        width: min(400px, calc(100vw - 40px));
+        max-height: calc(100vh - 125px);
+        overflow: auto;
+        background: #12272bf5;
+        border: 1px solid #e3c68c7a;
+        border-radius: 14px;
+        padding: 18px;
+        box-shadow: 0 20px 80px #0008;
+      }
+      #panel h2 {
+        margin: 0 0 8px;
+      }
+      #panel button {
+        margin: 4px;
+        padding: 8px 11px;
+        border-radius: 8px;
+        border: 1px solid #ffffff44;
+        background: #ffffff17;
+      }
+      #panel button:hover {
+        background: #526658;
+      }
+      .close {
+        float: right;
+      }
+      #toast {
+        position: fixed;
+        top: 110px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #152a29ee;
+        border: 1px solid #ddc08a77;
+        padding: 12px 20px;
+        border-radius: 10px;
+        text-align: center;
+        max-width: 75vw;
+      }
+      #minimap {
+        width: 155px;
+        height: 155px;
+        background: #1c3e369c;
+        border: 1px solid #ffffff55;
+        border-radius: 12px;
+        backdrop-filter: blur(9px);
+      }
+      @media (max-width: 650px) {
+        .brand strong {
+          font-size: 18px;
+        }
+        .brand {
+          padding: 8px;
+        }
+        .top {
+          gap: 6px;
+        }
+        #status {
+          font-size: 12px;
+          padding: 9px;
+        }
+        .help {
+          max-width: 260px;
+        }
+        .bottom {
+          align-items: flex-end;
+        }
+        #minimap {
+          width: 105px;
+          height: 105px;
+        }
+        #hud {
+          padding: 10px;
+        }
+        #panel {
+          top: 78px;
+          right: 10px;
+        }
+      }
+      #toast {
+        z-index: 5;
+      }
+      #minimap {
+        display: block;
+        margin: 0 0 8px auto;
+        width: 116px;
+        height: 116px;
+        border-radius: 50%;
+      }
+      .brand small,
+      .help b,
+      .help br {
+        display: none;
+      }
+      .brand strong {
+        font: 22px Georgia;
+        letter-spacing: 0.24em;
+      }
+      .brand,
+      #status,
+      .help {
+        padding: 8px 12px;
+        background: #14221ecc;
+      }
+      .help {
+        max-width: 375px;
+      }
+      #meters {
+        gap: 4px;
+      }
+      .pill {
+        padding: 2px 6px;
+        font-size: 11px;
+      }
+      #overlay {
+        background: linear-gradient(90deg, #081817ec, transparent 90%);
+        backdrop-filter: none;
+        justify-items: start;
+        padding-left: 6vw;
+      }
+      .dialog {
+        background: none;
+        border: none;
+        box-shadow: none;
+        width: min(440px, 90vw);
+        padding: 12px;
+      }
+      .dialog h1 {
+        font: 68px Georgia;
+        letter-spacing: 0.16em;
+      }
+      .dialog h2 {
+        font: 26px Georgia;
+      }
+      .dialog .muted {
+        color: #f0efe6;
+      }
+      #hud[hidden] {
+        display: none;
+      }
+      #panel select {
+        padding: 6px;
+      }
+      #hud > * {
+        pointer-events: none;
+      }
+      #menuBtn {
+        pointer-events: auto;
+      }
+    </style>
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
+  </head>
+  <body>
+    <script>
+      setTimeout(() => {
+        if (document.getElementById('start').disabled)
+          document.getElementById('startupError').textContent =
+            'No se pudo cargar el mundo. Verificá WebGL y recargá la página.';
+      }, 15000);
+    </script>
+    <canvas id="game" tabindex="0" aria-label="Mundo 3D de Valdavia"></canvas>
+    <div id="vignette"></div>
+    <div id="crosshair" aria-hidden="true">·</div>
+    <div id="hud" hidden>
+      <div class="top">
+        <div class="brand">
+          <strong>VIDA</strong><small>VALDAVIA</small>
+          <div id="guide"></div>
+        </div>
+        <div id="status" role="status">
+          <span id="clock">Día 1 · 08:00</span><br /><b id="money">$ 1.750</b>
+          <div id="meters"></div>
+        </div>
+      </div>
+      <div class="bottom">
+        <div class="help">
+          <b>Explorar</b><br /><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd
+          ><kbd>D</kbd> moverse · Clic para mirar · <kbd>Shift</kbd> correr ·
+          <kbd>E</kbd> interactuar · <kbd>Tab</kbd> vida · M destinos · F auto ·
+          H ocultar interfaz
+        </div>
+        <div style="text-align: right">
+          <canvas
+            id="minimap"
+            width="155"
+            height="155"
+            aria-label="Minimapa"
+          ></canvas
+          ><button class="control" id="menuBtn">Mi vida / Tab</button>
+        </div>
+      </div>
+    </div>
+    <div id="prompt" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <section id="panel" hidden aria-label="Acciones de vida">
+      <button id="closePanel" class="close" aria-label="Cerrar">✕</button>
+      <h2 id="panelTitle"></h2>
+      <p id="panelInfo"></p>
+      <div id="panelActions"></div>
+      <hr />
+      <h3>Historial reciente</h3>
+      <div id="history"></div>
+      <button id="reset">Reiniciar partida</button>
+    </section>
+    <div id="overlay">
+      <div class="dialog">
+        <h1>VIDA</h1>
+        <p style="letter-spacing: 0.22em; color: #e8ca96">
+          VALDAVIA · CAPÍTULO 1
+        </p>
+        <h2>Una vida. Muchas decisiones.</h2>
+        <p class="muted">
+          Recorré un pueblo de campo en primera persona. Conocé gente, trabajá,
+          formate, administrá tus recursos y construí una historia propia. Tus
+          decisiones se guardan en este navegador.
+        </p>
+        <p>
+          Explorá con WASD, mirá con el mouse y acercate a edificios o vecinos
+          para interactuar con E.
+        </p>
+        <button class="primary" id="start" disabled>Entrar en Valdavia</button>
+        <p id="startupError" class="muted" role="alert">
+          Preparando el pueblo…
+        </p>
+      </div>
+    </div>
+    <script type="module" src="./src/game/main.js"></script>
+  </body>
+</html>

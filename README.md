@@ -1,55 +1,57 @@
-# VIDA — Valdavia (WebGL vertical slice)
+# VIDA 0.10 · Valdavia
 
-VIDA es un prototipo de simulación de vida con exploración 3D en primera persona, construido con Three.js y Vite. **Es una vertical slice técnica, no un videojuego comercial terminado.**
+[Entrar al pueblo](https://michettifederico.github.io/vida/) · Simulador de vida 3D en primera persona para navegador de PC. Esta versión es una demo en desarrollo.
 
-## Iniciar
+## Primer paseo
 
-Requiere Node.js 22 o superior.
+Aparecés frente al cruce. A la izquierda están la casa y el auto azul. A la derecha está la panadería La Espiga. Caminá al centro de una puerta para que se abra. Probá entrar y comprar pan. En la plaza podés pasear. El depósito paga por trabajar y el centro de formación permite aumentar el ingreso. El taller reduce el desgaste del vehículo.
 
-```bash
-npm install
-npm run dev
-```
+| Teclas | Acción |
+| --- | --- |
+| WASD y Shift | Caminar y correr |
+| Flechas o clic en el mundo y mouse | Mirar alrededor |
+| E | Hablar o usar el lugar cercano |
+| M | Elegir un destino con flecha y distancia en línea recta |
+| F | Alquilar el auto por $25 por día de juego, subir o bajar |
+| W/S y A/D al volante | Acelerar, retroceder y doblar |
+| Tab | Abrir o cerrar Mi vida, ajustar gráficos y sonido, guardar |
+| Esc | Cerrar el panel o liberar el mouse |
+| H | Ocultar o mostrar indicadores |
 
-Abrí la dirección local informada por Vite. Para generar un paquete estático: `npm run build`, y para visualizarlo: `npm run preview`.
+Hay una partida por origen del navegador en `vida-web-v1`. Se guarda al realizar acciones, cada cinco segundos de simulación y al salir de la página. Las partidas anteriores conservan los datos de vida y comienzan en el cruce si no tenían coordenadas. La partida local y la de Pages son independientes. Reiniciar pide confirmación.
 
-Para ejecutar la versión sin compilación también podés levantar un servidor HTTP local desde el directorio raíz (`python -m http.server 8000`). En ese modo, la dependencia Three.js se descarga del CDN definido en el import map; necesitás conexión.
+## Desarrollo y publicación
 
-## Controles
+Usá Node 22 o superior. Para probar exactamente los archivos estáticos que usa Pages, ejecutá `python -m http.server 8000` y abrí http://127.0.0.1:8000/. Three.js 0.160.1 está incluido en vendor con su licencia MIT. El resto de los modelos, materiales y sonidos se genera por código. No hace falta un CDN ni se usa la referencia como fondo.
 
-- **WASD**: caminar. **Shift**: correr. **Mouse**: mirar alrededor después de hacer clic en la escena.
-- **E**: interactuar con el edificio o vecino cercano.
-- **Tab** o botón **Mi vida**: abrir actividades de salud, finanzas, entrenamiento, comercio y patrimonio.
-- **Esc**: liberar el mouse. **Minimapa**: orientarse.
-- El juego conserva estado económico y relaciones en el almacenamiento del navegador (`vida-web-v1`).
+Para desarrollar con Vite y ejecutar el conjunto de pruebas usá lo siguiente.
 
-## Arquitectura
-
-- `index.html`: interfaz, accesibilidad y carga del módulo.
-- `src/game/main.js`: escena Three.js, edificios, iluminación, cámara, NPC, navegación, minimapa y HUD.
-- `src/game/world-data.js`: coordenadas, límites, colisiones y proximidad (lógica testeable).
-- `src/core/`: reglas económicas y sociales existentes (se conservaron para no perder las partidas guardadas).
-- `tests/`: pruebas unitarias y prueba de navegador.
-- `.github/workflows/quality.yml`: instalación, pruebas, compilación, inicio en navegador Chromium y captura de pantalla.
-
-## Validación
-
-```bash
+```sh
+npm ci
 npm test
 npm run build
 npx playwright install chromium
 npm run test:browser
+npm run dev
 ```
 
-Las pruebas de navegador requieren Chromium y una conexión que permita obtener las dependencias. Los artefactos de CI incluyen una captura del inicio cuando la prueba llega a ese punto. **La existencia de estas pruebas no implica que hayan aprobado.** Comprobá GitHub Actions antes de distribuir una versión.
+El flujo de GitHub Actions comprueba el código y genera un artefacto con captura. La publicación estática usa la raíz de main. Si se publica manualmente la carpeta dist bajo una subruta, compilá con `npm run build -- --base=./`.
 
-## Próximos hitos de producción
+## Arquitectura
 
-1. Validación visual en hardware real (mínimo, recomendado y ultrabook) y captura de FPS/uso de memoria.
-2. Animaciones, personajes y edificios con modelos 3D originales optimizados; materiales PBR y audio espacial.
-3. Streaming de sectores, edificios interiores, tráfico y rutinas autónomas para residentes.
-4. Inventario y economía equilibrados, múltiples trayectorias de vida y objetivos emergentes.
-5. Pruebas de accesibilidad, UX, estabilidad, persistencia y optimización.
-6. Distribución de una demo pública con consentimiento de prueba, telemetría opcional y control de versiones.
+- `src/core` implementa economía, relaciones y lugares.
+- `src/game/main.js` integra controles, cámara, HUD, guardado, reloj y render.
+- `world-data.js` y `motion.js` definen posiciones, colisiones, movimiento y conducción.
+- `architecture.js` genera las fachadas, interiores y puertas. `landscape.js` dibuja cielo, vegetación por sectores y partículas.
+- `actors.js` construye el sedán y anima vecinos. `sound.js` sintetiza pasos, pájaros y motor.
+- `tests` cubre reglas y recorridos en Chromium. Los recorridos que requieren proximidad arrancan con posiciones guardadas de prueba. Con `?qa` el canvas expone coordenadas y contadores de render en data-frame.
 
-No utilizar assets ajenos ni marcas protegidas sin licencias. La compra/venta de activos financieros en el juego es ficticia y no representa cotizaciones reales.
+## Alcance y siguiente iteración
+
+Los vecinos usan paseos cortos y un registro de amistad. Las puertas se deslizan automáticamente. Las viviendas secundarias comparten mobiliario y solo los seis destinos señalados ofrecen actividades. El auto usa una cámara frontal y colisiones aproximadas. La distancia del mapa no calcula rutas. Quedan pendientes rutinas completas, variedad de ambientes, personajes de mayor detalle, tráfico, combustible, clima, más partidas y una simulación económica más profunda.
+
+Antes de distribuir, medir en Chrome y Edge con GPU integrada, evaluar estabilidad prolongada y optimizar vegetación, sombras y geometría distante. Comparar la vista del cruce con la referencia en cada iteración. La fidelidad fotográfica y los objetivos de 30 y 60 FPS siguen abiertos.
+
+## Control local de la versión 0.10
+
+Pasaron 13 pruebas de Node y 6 de Playwright en Chromium, además de la compilación. En el servidor HTTP local con Chromium Headless y SwiftShader, ventana de 960 × 540, calidad Media y cámara quieta en el cruce, se midieron 10,85 FPS durante 90 cuadros de requestAnimationFrame. El botón de inicio estuvo habilitado a los 0,45 s en esa ejecución. Son muestras breves en software y no predicen el rendimiento en una PC con aceleración gráfica. La escena inicial registró 206 llamadas de dibujo y 48.356 triángulos.
