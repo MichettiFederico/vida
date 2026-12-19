@@ -15,8 +15,8 @@ const residents=[{...PEOPLE[0],x:-12,z:21,shirt:0x9b6272},{...PEOPLE[1],x:11,z:-
 const interactables=[...buildings.map(p=>({...p,kind:'place'})),...residents.map(p=>({...p,kind:'person'}))];
 let active=null,near=null,started=false,paused=true,elapsed=0,noticeTimer=0;
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x9eb9bd);
-scene.fog=new THREE.FogExp2(0x9eb9bd,0.009);
+scene.background=new THREE.Color(0xe8c9a1);
+scene.fog=new THREE.FogExp2(0xd7c5a4,0.006);
 const canvas=$('game');
 let renderer;
 try{
@@ -30,7 +30,7 @@ try{
 const camera=new THREE.PerspectiveCamera(75,1,.08,350);
 camera.rotation.order='YXZ';
 const skyLight=new THREE.HemisphereLight(0xc2e5ff,0x6d654b,2.1);scene.add(skyLight);
-const sun=new THREE.DirectionalLight(0xffd4a0,3.1);sun.position.set(-45,75,-65);sun.castShadow=true;
+const sun=new THREE.DirectionalLight(0xffd4a0,3.1);sun.position.set(65,24,-85);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-105;sun.shadow.camera.right=105;sun.shadow.camera.top=105;sun.shadow.camera.bottom=-105;
 sun.shadow.camera.near=1;sun.shadow.camera.far=240;sun.shadow.bias=-0.00025;scene.add(sun);
 const ambient=new THREE.AmbientLight(0xffd5a4,.25);scene.add(ambient);
@@ -38,11 +38,14 @@ const mat=(color,roughness=1,metalness=0)=>new THREE.MeshStandardMaterial({color
 const ground=mat(0x607b51),road=mat(0x9b9380),soil=mat(0x86765c),roof=mat(0x66564d),wood=mat(0x6d5140),windowMat=new THREE.MeshStandardMaterial({color:0xffd99d,emissive:0xc38c3d,emissiveIntensity:.4,roughness:.24,metalness:.15}),grassDark=mat(0x476b41);
 function box(parent,w,h,d,material,x,y,z,shadow=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o;}
 function plane(w,h,material,x,z,y=.01){const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.receiveShadow=true;scene.add(o);return o;}
+function texture(base,kind,repeat){const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,256,256);let seed=17;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);for(let i=0;i<18000;i++){ctx.fillStyle=rand()>.5?'rgba(255,245,210,.09)':'rgba(20,15,8,.12)';ctx.fillRect(rand()*256,rand()*256,1+rand()*4,1+rand()*3);}if(kind==='tile'||kind==='brick'){for(let y=0;y<256;y+=16){ctx.fillStyle='rgba(40,25,15,.35)';ctx.fillRect(0,y,256,2);for(let x=(y%32?12:0);x<256;x+=24)ctx.fillRect(x,y,2,16);}}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;}
+ground.map=texture('#718354','grass',65);ground.color.set(0xffffff);road.map=texture('#b7a084','dirt',12);road.color.set(0xffffff);
+const roadX=z=>5*Math.sin(z*.055)+2*Math.sin(z*.12);
 plane(320,320,ground,0,0,0);
-plane(8,300,road,0,0,.025);plane(300,8,road,0,0,.026);
-plane(2,300,soil,-5,0,.03);plane(2,300,soil,5,0,.03);
-plane(300,2,soil,0,-5,.03);plane(300,2,soil,0,5,.03);
-for(let i=-140;i<=140;i+=12){plane(.13,4,mat(0xe3cfac),0,i,.036);plane(4,.13,mat(0xe3cfac),i,0,.037);}
+const vertices=[],uv=[],indices=[];for(let i=0;i<=300;i++){const z=i-150,x=roadX(z);vertices.push(x-3.2,.025,z,x+3.2,.025,z);uv.push(0,i/12,1,i/12);if(i<300){const k=i*2;indices.push(k,k+2,k+1,k+1,k+2,k+3);}}const roadGeo=new THREE.BufferGeometry();roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));roadGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));roadGeo.setIndex(indices);roadGeo.computeVertexNormals();const lane=new THREE.Mesh(roadGeo,road);lane.receiveShadow=true;scene.add(lane);
+plane(300,5,road,0,0,.026);
+const tileTex=texture('#89634f','tile',5),brickTex=texture('#ad9072','brick',3);
+const smoke=[];
 const obstacles=[];
 function registerObstacle(x,z,w,d,pad=.45){obstacles.push({x,z,w:w+pad*2,d:d+pad*2});}
 function house(p,i){if(p.id==='park')return;
@@ -51,7 +54,14 @@ function house(p,i){if(p.id==='park')return;
  const masonry=mat(p.color),trim=mat(0xdfd0ad);
  box(group,w,h,d,masonry,0,h/2,0);
  box(group,w+.5,.16,d+.5,trim,0,.28,0);
- const top=new THREE.Mesh(new THREE.ConeGeometry(Math.sqrt(w*w+d*d)*.76,3.6,4),roof);top.rotation.y=Math.PI/4;top.scale.set(1,.72,1);top.position.y=h+1.3;top.castShadow=true;group.add(top);
+ const rise=2.5,half=d/2+.45,slope=Math.atan2(rise,half),length=Math.hypot(rise,half);
+ const roofing=mat(i%2?0x9ca9ad:0xffffff,.85,i%2?.35:0);if(!(i%2))roofing.map=tileTex;
+ for(const side of [-1,1]){const panel=box(group,w+.9,.18,length,roofing,0,h+rise/2,side*half/2);panel.rotation.x=side*slope;}
+ const gable=new THREE.Shape();gable.moveTo(-d/2,0);gable.lineTo(d/2,0);gable.lineTo(0,rise);gable.closePath();for(const side of [-1,1]){const g=new THREE.Mesh(new THREE.ShapeGeometry(gable),new THREE.MeshStandardMaterial({color:p.color,side:THREE.DoubleSide}));g.rotation.y=Math.PI/2;g.position.set(side*w/2,h,0);group.add(g);}
+ if(i%2)masonry.map=brickTex;
+ box(group,.75,2,.8,mat(0xa28a72),-w*.28,h+1.8,-1);
+ box(group,.95,.18,1,wood,-w*.28,h+2.85,-1);
+ smoke.push({x:p.x-w*.28,y:h+3,z:p.z-1});
  for(const side of [-1,1])for(const zz of [-2.5,2.5]){
   box(group,.16,1.6,1.5,wood,side*(w/2+.07),2.9,zz);
   box(group,.18,1.25,1.18,windowMat,side*(w/2+.17),2.9,zz,false);
@@ -60,11 +70,11 @@ function house(p,i){if(p.id==='park')return;
  box(group,1.5,3,.2,wood,0,1.7,d/2+.16);
  box(group,2.7,.23,1.2,trim,0,.22,d/2+1);
  for(let k=0;k<4;k++)box(group,.15,1.6,.15,wood,-w/2+.8+k*.22,h+.4,-d/2+.8);
- registerObstacle(p.x,p.z,w,d,.5);
+ for(const xx of [-w/3,w/3]){box(group,.07,1.3,.21,trim,xx,2.9,d/2+.28,false);box(group,1.3,.07,.21,trim,xx,2.9,d/2+.28,false);}box(group,w+.5,.18,1.8,wood,0,.3,d/2+.8);for(const xx of [-w/2+.3,w/2-.3])box(group,.16,2.8,.16,trim,xx,1.7,d/2+1.45);registerObstacle(p.x,p.z,w,d,.5);
  const lamp=new THREE.PointLight(0xffb96c,2,13);lamp.position.set(0,3.4,d/2+1.5);group.add(lamp);
  return group;
 }
-buildings.forEach(house);
+buildings.forEach(house);[{x:-15,z:-46,color:0xc8b79a},{x:16,z:-48,color:0xa58c73},{x:-17,z:-68,color:0xb8a28c},{x:19,z:-73,color:0xbca78e},{x:-20,z:36,color:0xd1bd9e}].forEach((p,i)=>house(p,i+5));
 const rng=(()=>{let s=18321;return()=>((s=(s*1664525+1013904223)>>>0)/4294967296)})();
 function tree(x,z,scale=1){
  const t=new THREE.Group();t.position.set(x,0,z);scene.add(t);
@@ -75,7 +85,7 @@ function tree(x,z,scale=1){
  crown.position.set((rng()-.5)*.7, (3.6+l*.95)*scale,(rng()-.5)*.7);crown.castShadow=true;t.add(crown);}
 }
 for(let i=0;i<195;i++){let x=(rng()-.5)*290,z=(rng()-.5)*290;
- if(Math.abs(x)<9||Math.abs(z)<9||buildings.some(p=>Math.hypot(p.x-x,p.z-z)<15))continue;
+ if(Math.abs(x-roadX(z))<9||Math.abs(z)<9||buildings.some(p=>Math.hypot(p.x-x,p.z-z)<15))continue;
  tree(x,z,.75+rng()*.65);}
 const hedge=mat(0x4c6c39),stone=mat(0x857d70);
 for(let i=-130;i<=130;i+=17){for(const side of [-1,1]){const x=side*(9+rng()*2);box(scene,1,.5,2.6,hedge,x,.3,i,false);}}
@@ -99,9 +109,9 @@ const peopleMeshes=residents.map(human);
 const grassBlade=mat(0x8e9f63);
 const instanced=new THREE.InstancedMesh(new THREE.ConeGeometry(.09,.48,3),grassBlade,1150);
 const tmp=new THREE.Object3D();
-for(let i=0;i<1150;i++){let x=(rng()-.5)*170,z=(rng()-.5)*170;if(Math.abs(x)<6||Math.abs(z)<6){x+=x<0?-8:8;z+=z<0?-8:8;}tmp.position.set(x,.22,z);tmp.rotation.y=rng()*6.28;tmp.scale.set(.5+rng(),.8+rng()*.7,.5+rng());tmp.updateMatrix();instanced.setMatrixAt(i,tmp.matrix);}
+for(let i=0;i<1150;i++){let x=(rng()-.5)*170,z=(rng()-.5)*170;if(Math.abs(x-roadX(z))<6||Math.abs(z)<6){x+=x<0?-8:8;z+=z<0?-8:8;}tmp.position.set(x,.22,z);tmp.rotation.y=rng()*6.28;tmp.scale.set(.5+rng(),.8+rng()*.7,.5+rng());tmp.updateMatrix();instanced.setMatrixAt(i,tmp.matrix);}
 instanced.instanceMatrix.needsUpdate=true;scene.add(instanced);
-const player={x:0,z:10,yaw:0,pitch:0,height:1.73};
+const player={x:roadX(12),z:12,yaw:0,pitch:0,height:1.73};
 const keys=new Set(),blocked=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','e','tab']);
 let mouseDown=false;
 
@@ -136,7 +146,7 @@ const m=$('minimap').getContext('2d');
 function drawMap(){
  const w=m.canvas.width,h=m.canvas.height;m.clearRect(0,0,w,h);m.fillStyle='#263e35';m.fillRect(0,0,w,h);
  const center={x:w/2,y:h/2},scale=.91;
- m.fillStyle='#9d9480';m.fillRect(center.x-5,0,10,h);m.fillRect(0,center.y-5,w,10);
+ m.fillStyle='#9d9480';m.strokeStyle='#9d9480';m.lineWidth=6;m.beginPath();for(let z=-85;z<=85;z++){const x=center.x+roadX(z)*scale,y=center.y+z*scale;if(z===-85)m.moveTo(x,y);else m.lineTo(x,y);}m.stroke();m.fillRect(0,center.y-5,w,10);
  const dot=(x,z,color,r)=>{m.fillStyle=color;m.beginPath();m.arc(center.x+x*scale,center.y+z*scale,r,0,Math.PI*2);m.fill();};
  for(const p of buildings)dot(p.x,p.z,'#e6ca9b',4);
  for(const p of residents)dot(p.x,p.z,'#98badd',3);
@@ -199,7 +209,7 @@ function animate(){
  const h=(state.hour+elapsed/120)%24,daylight=clamp(Math.sin((h-5)/14*Math.PI),.12,1);
  skyLight.intensity=1.1+daylight*.95;sun.intensity=1.0+daylight*2.1;
  for(let i=0;i<peopleMeshes.length;i++){const person=peopleMeshes[i],p=residents[i];person.position.y=Math.sin(elapsed*1.3+i)*.018;person.rotation.y=Math.atan2(player.x-p.x,player.z-p.z);}
- near=findNearby(player.x,player.z,interactables);
+ near=findNearby(player.x,player.z,interactables.map(o=>o.kind==='place'&&o.id!=='park'?{...o,z:o.z+(o.id==='warehouse'?6.5:5.5)}:o));
  $('prompt').hidden=!near||!!active||!started;
  if(near)$('prompt').textContent='[ E ]  '+(near.kind==='person'?'Hablar con ':'Entrar a ')+near.name;
  if(noticeTimer>0){noticeTimer-=dt;if(noticeTimer<=0)$('toast').hidden=true;}
