@@ -3,6 +3,7 @@ import {PLACES,moveTo} from '../core/town.js';
 import {actions,lifeAction} from '../core/life.js';
 import {wealthActions,wealthAction} from '../core/wealth.js';
 import {PEOPLE,visit,relationship,goals} from '../core/relationships.js';
+import {buildings,canMove,findNearby} from './world-data.js';
 
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -10,14 +11,6 @@ const STORAGE='vida-web-v1';
 const init=()=>({day:1,hour:8,cash:1750,energy:100,morale:70,skill:0,vehicleWear:0,hunger:20,health:100,savings:0,homeOwned:false,job:'Depósito',inventory:0,business:false,stock:0,vehicleOwned:false,location:'home',relationships:{},log:[]});
 let state=init();
 try{const old=JSON.parse(localStorage.getItem(STORAGE)||'{}');if(old&&typeof old==='object')state={...state,...old};}catch{}
-const positions=[
-  {id:'home',x:-18,z:5,color:0xb9a783,activity:'rest'},
-  {id:'warehouse',x:21,z:-18,color:0x918779,activity:'work'},
-  {id:'school',x:-19,z:-24,color:0xc5ae8f,activity:'training'},
-  {id:'park',x:16,z:21,color:0x738f60,activity:'socialize'},
-  {id:'garage',x:22,z:41,color:0x998d83,activity:'repair'}
-];
-const buildings=positions.map(p=>({...PLACES.find(q=>q.id===p.id),...p}));
 const residents=[{...PEOPLE[0],x:-12,z:21,shirt:0x9b6272},{...PEOPLE[1],x:11,z:-14,shirt:0x5c7881},{...PEOPLE[2],x:26,z:25,shirt:0xc3a36b}];
 const interactables=[...buildings.map(p=>({...p,kind:'place'})),...residents.map(p=>({...p,kind:'person'}))];
 let active=null,near=null,started=false,paused=true,elapsed=0,noticeTimer=0;
@@ -111,14 +104,14 @@ instanced.instanceMatrix.needsUpdate=true;scene.add(instanced);
 const player={x:0,z:10,yaw:0,pitch:0,height:1.73};
 const keys=new Set(),blocked=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','e','tab']);
 let mouseDown=false;
-function canMove(x,z){if(Math.abs(x)>146||Math.abs(z)>146)return false;return !obstacles.some(o=>Math.abs(x-o.x)<o.w/2+.32&&Math.abs(z-o.z)<o.d/2+.32);}
+
 function updatePosition(dt){let dx=0,dz=0;dx+=Number(keys.has('d'))-Number(keys.has('a'));dz+=Number(keys.has('s'))-Number(keys.has('w'));if(dx===0&&dz===0)return;
  const len=Math.hypot(dx,dz);dx/=len;dz/=len;
  const speed=keys.has('shift')&&state.energy>8?7.6:4.2;
  const mx=(dx*Math.cos(player.yaw)-dz*Math.sin(player.y))*speed*dt;
  const mz=(dx*Math.sin(player.yaw)+dz*Math.cos(player.y))*speed*dt;
- if(canMove(player.x+mx,player.z))player.x+=mx;
- if(canMove(player.x,player.z+mz))player.z+=mz;
+ if(canMove(player.x+mx,player.z,obstacles))player.x+=mx;
+ if(canMove(player.x,player.z+mz,obstacles))player.z+=mz;
  if(speed>7)state.energy=clamp(state.energy-dt*.65,0,100);
 }
 function rotateView(dx,dy){player.yaw-=dx*.0025;player.pitch=clamp(player.pitch-dy*.0023,-1.35,1.35);}
@@ -206,9 +199,7 @@ function animate(){
  const h=(state.hour+elapsed/120)%24,daylight=clamp(Math.sin((h-5)/14*Math.PI),.12,1);
  skyLight.intensity=1.1+daylight*.95;sun.intensity=1.0+daylight*2.1;
  for(let i=0;i<peopleMeshes.length;i++){const person=peopleMeshes[i],p=residents[i];person.position.y=Math.sin(elapsed*1.3+i)*.018;person.rotation.y=Math.atan2(player.x-p.x,player.z-p.z);}
- let nearest=null,dist=4.5;
- for(const o of interactables){const d=Math.hypot(player.x-o.x,player.z-o.z);if(d<dist){dist=d;nearest=o;}}
- near=nearest;
+ near=findNearby(player.x,player.z,interactables);
  $('prompt').hidden=!near||!!active||!started;
  if(near)$('prompt').textContent='[ E ]  '+(near.kind==='person'?'Hablar con ':'Entrar a ')+near.name;
  if(noticeTimer>0){noticeTimer-=dt;if(noticeTimer<=0)$('toast').hidden=true;}
